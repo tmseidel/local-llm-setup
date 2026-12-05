@@ -1,0 +1,132 @@
+
+===== timestamp =====
+2026-12-04T20:33:32+00:00
+
+===== host =====
+inferencekoriander
+6.18.34-061834-generic
+PRETTY_NAME="Ubuntu 24.04.4 LTS"
+CPU(s):                                  32
+Model name:                              AMD Ryzen 9 9950X 16-Core Processor
+CPU(s) scaling MHz:                      67%
+               total        used        free      shared  buff/cache   available
+Mem:              60          11          23           0          26          48
+Swap:              7           0           7
+/dev/nvme0n1p5  960G  156G  756G  18% /
+
+===== gpu =====
+index, name, compute_cap, memory.total [MiB], memory.used [MiB], power.limit [W], pcie.link.gen.current, pcie.link.width.current
+0, NVIDIA GeForce RTX 5060 Ti, 12.0, 16311 MiB, 14424 MiB, 180.00 W, 1, 8
+1, NVIDIA GeForce RTX 5060 Ti, 12.0, 16311 MiB, 14432 MiB, 180.00 W, 1, 8
+595.99.02
+	[4mGPU0	GPU1	CPU Affinity	NUMA Affinity	GPU NUMA ID[0m
+GPU0	 X 	PHB	0-31	0		N/A
+GPU1	PHB	 X 	0-31	0		N/A
+
+Legend:
+
+===== systemd unit =====
+ExecStart={ path=/opt/vllm/start.sh ; argv[]=/opt/vllm/start.sh ; ignore_errors=no ; start_time=[Fri 2026-12-04 19:18:40 UTC] ; stop_time=[n/a] ; pid=64753 ; code=(null) ; status=0/0 }
+ActiveState=active
+SubState=running
+ActiveEnterTimestamp=Fri 2026-12-04 19:18:40 UTC
+enabled
+
+===== start script (/opt/vllm/start.sh) =====
+#!/usr/bin/env bash
+# ============================================================
+#  vLLM Start-Skript
+#  Generiert von Ansible — nicht manuell bearbeiten.
+#  Änderungen in group_vars/all.yml vornehmen.
+# ============================================================
+set -euo pipefail
+
+# HuggingFace Cache-Verzeichnis
+export HF_HOME="/opt/vllm/hf_cache"
+export HUGGINGFACE_HUB_CACHE="/opt/vllm/hf_cache"
+
+# Beide GPUs verwenden
+export CUDA_VISIBLE_DEVICES=0,1
+
+# GeForce-Karten haben kein funktionierendes PCIe-P2P (kein NVLink). NCCL-P2P
+# abschalten, um Hänger/Deadlocks bei Multi-GPU (Pipeline-/Tensor-Parallel)
+# zu vermeiden — Transfers laufen dann über Shared Memory / Host.
+export NCCL_P2P_DISABLE=1
+
+# Attention-Backend für Blackwell (sm_120).
+# FLASH_ATTN ist auf sm_120 defekt (undefined symbol); TRITON_ATTN läuft
+# out-of-the-box, FLASHINFER benötigt eine JIT-Toolchain.
+export VLLM_ATTENTION_BACKEND=TRITON_ATTN
+
+# FlashInfer-Sampler deaktivieren. vLLM zieht ihn automatisch, sobald das
+# flashinfer-Paket installiert ist; dessen JIT-Arch-Check scheitert aber auf
+# sm_120 mit "FlashInfer requires GPUs with sm75 or higher" und bricht schon
+# beim Memory-Profiling ab. Stattdessen PyTorch-nativer Top-k/Top-p-Sampler.
+export VLLM_USE_FLASHINFER_SAMPLER=0
+
+# vLLM Umgebung aktivieren
+source /opt/vllm/env/bin/activate
+
+exec /opt/vllm/env/bin/vllm serve "philbert440/Qwen3.8-27B-W4A16-AWQ" \
+  --host "0.0.0.0" \
+  --port 8001 \
+  --enable-prefix-caching \
+  --enable-chunked-prefill \
+  --enable-auto-tool-choice \
+  --tool-call-parser qwen3_coder \
+  --reasoning-parser qwen3 \
+  --gpu-memory-utilization 0.97 \
+  --max-model-len 262144 \
+  --kv-cache-dtype fp8 \
+  --max-num-seqs 4 \
+  --max-num-batched-tokens 8192 \
+  --tensor-parallel-size 2 \
+  --served-model-name "Qwen3.8-27B-W4A16-AWQ" \
+
+===== api =====
+{"version":"0.22.0"}
+{"object":"list","data":[{"id":"Qwen3.8-27B-W4A16-AWQ","object":"model","created":1796416413,"owned_by":"vllm","root":"philbert440/Qwen3.8-27B-W4A16-AWQ","parent":null,"max_model_len":262144,"permission":[{"id":"modelperm-abbaa126982ed0c2","object":"model_permission","created":1796416413,"allow_create_engine":false,"allow_sampling":true,"allow_logprobs":true,"allow_search_indices":false,"allow_view":true,"allow_fine_tuning":false,"organization":"*","group":null,"is_blocking":false}]}]}
+
+===== python env =====
+vllm 0.22.0 torch 2.11.0+cu130 cuda 13.0 transformers 5.10.1
+compressed-tensors                       0.15.0.1
+flashinfer-cubin                         0.6.11.post2
+nvidia-nccl-cu13                         2.28.9
+triton                                   3.6.0
+
+===== startup log (last start) =====
+(APIServer pid=64753) INFO 12-04 19:18:43 [utils.py:278] non-default args: {'model_tag': 'philbert440/Qwen3.8-27B-W4A16-AWQ', 'enable_auto_tool_choice': True, 'tool_call_parser': 'qwen3_coder', 'host': '0.0.0.0', 'port': 8001, 'model': 'philbert440/Qwen3.8-27B-W4A16-AWQ', 'max_model_len': 262144, 'served_model_name': ['Qwen3.8-27B-W4A16-AWQ'], 'reasoning_parser': 'qwen3', 'tensor_parallel_size': 2, 'gpu_memory_utilization': 0.97, 'kv_cache_dtype': 'fp8', 'enable_prefix_caching': True, 'max_num_batched_tokens': 8192, 'max_num_seqs': 4, 'enable_chunked_prefill': True}
+(APIServer pid=64753) WARNING 12-04 19:18:45 [config.py:355] Mamba cache mode is set to 'align' for Qwen3_5ForConditionalGeneration by default when prefix caching is enabled
+(EngineCore pid=64950) INFO 12-04 19:19:02 [core.py:112] Initializing a V1 LLM engine (v0.22.0) with config: model='philbert440/Qwen3.8-27B-W4A16-AWQ', speculative_config=None, tokenizer='philbert440/Qwen3.8-27B-W4A16-AWQ', skip_tokenizer_init=False, tokenizer_mode=auto, revision=None, tokenizer_revision=None, trust_remote_code=False, dtype=torch.bfloat16, max_seq_len=262144, download_dir=None, load_format=auto, tensor_parallel_size=2, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=compressed-tensors, quantization_config=None, enforce_eager=False, enable_return_routed_experts=False, kv_cach
+(Worker pid=65021) INFO 12-04 19:19:07 [cuda_communicator.py:232] Using ['PYNCCL'] all-reduce backends (in dispatch order) for group 'tp:0' out of potential backends: ['NCCL_SYMM_MEM', 'QUICK_REDUCE', 'FLASHINFER', 'CUSTOM', 'SYMM_MEM', 'PYNCCL'].
+(Worker pid=65021) INFO 12-04 19:19:08 [topk_topp_sampler.py:70] FlashInfer top-p/top-k sampling disabled via VLLM_USE_FLASHINFER_SAMPLER=0; using PyTorch-native sampler.
+(Worker_TP0 pid=65021) INFO 12-04 19:19:18 [cuda.py:378] Using TRITON_ATTN attention backend out of potential backends: ['TRITON_ATTN'].
+(Worker_TP0 pid=65021) INFO 12-04 19:19:20 [default_loader.py:397] Loading weights took 1.04 seconds
+(Worker_TP1 pid=65022) INFO 12-04 19:19:21 [interface.py:649] Setting attention block size to 1568 tokens to ensure that attention page size is >= mamba page size.
+(Worker_TP0 pid=65021) INFO 12-04 19:19:21 [gpu_model_runner.py:5132] Model loading took 9.0 GiB memory and 2.873893 seconds
+(Worker_TP0 pid=65021) INFO 12-04 19:19:21 [interface.py:649] Setting attention block size to 1568 tokens to ensure that attention page size is >= mamba page size.
+(Worker_TP0 pid=65021) INFO 12-04 19:19:42 [gpu_worker.py:466] Available KV cache memory: 4.38 GiB
+(EngineCore pid=64950) INFO 12-04 19:19:42 [kv_cache_utils.py:1733] GPU KV cache size: 274,196 tokens
+(EngineCore pid=64950) INFO 12-04 19:19:42 [kv_cache_utils.py:1734] Maximum concurrency for 262,144 tokens per request: 1.05x
+(Worker_TP0 pid=65021) INFO 12-04 19:19:43 [gpu_model_runner.py:6456] Graph capturing finished in 1 secs, took 0.06 GiB
+(EngineCore pid=64950) INFO 12-04 19:19:43 [core.py:302] init engine (profile, create kv cache, warmup model) took 21.67 s (compilation: 9.76 s)
+(APIServer pid=64753) INFO 12-04 19:20:13 [api_server.py:596] Starting vLLM server on http://0.0.0.0:8001
+first log timestamp: 
+ready timestamp: 
+
+===== processes (RSS) =====
+  65021 3352076 VLLM::Worker_TP VLLM::Worker_TP0
+  65022 3349376 VLLM::Worker_TP VLLM::Worker_TP1
+  64753 2187948 vllm          /opt/vllm/env/bin/python3 /opt/vllm/env/bin/vllm serve philbert440/Qwen3.8-27B-W4A16-AWQ --host 0.0.0.0 --port 8001 --enable-prefix-caching --enable-chunked-prefill --ena
+  64950 1516580 VLLM::EngineCor VLLM::EngineCore
+   1963 870708 python3        /usr/local/bin/python3 -m uvicorn open_webui.main:app --host 0.0.0.0 --port 8080 --forwarded-allow-ips * --workers 1 --ws-per-message-deflate true
+  76859 718744 hf             /opt/vllm/env/bin/python3 /opt/vllm/env/bin/hf download Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE --revision ee8dacf40c7a45f43a4ede1843499e99cbfb09b1
+  76130 30788 docker          docker pull vllm/vllm-openai:qwen4
+   1341 23240 unattended-upgr /usr/bin/python3 /usr/share/unattended-upgrades/unattended-upgrade-shutdown --wait-for-signal
+
+===== weights on disk =====
+8.8G	/opt/vllm/hf_cache/models--cyankiwi--Qwen3.6-27B-AWQ-INT4
+24G	/opt/vllm/hf_cache/models--cyankiwi--Qwen3.6-35B-A3B-AWQ-4bit
+19G	/opt/vllm/hf_cache/models--philbert440--Qwen3.8-27B-W4A16-AWQ
+19G	/opt/vllm/hf_cache/models--Qwen--Qwen3-32B-AWQ
+1.2G	/opt/vllm/hf_cache/models--Tech2wild--Qwen4-35B-A3B-W4A16-FP8PLE

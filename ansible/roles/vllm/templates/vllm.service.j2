@@ -1,5 +1,5 @@
 [Unit]
-Description=vLLM — OpenAI-kompatibler LLM Inference Server ({{ vllm_model }})
+Description=vLLM — OpenAI-kompatibler LLM Inference Server ({{ vllm_model }}, {{ vllm_runtime }})
 Documentation=https://docs.vllm.ai
 Wants=network-online.target
 After=network-online.target
@@ -13,6 +13,12 @@ Group={{ vllm_user }}
 WorkingDirectory={{ vllm_install_dir }}
 ExecStart={{ vllm_install_dir }}/start.sh
 ExecReload=/bin/kill -HUP $MAINPID
+{% if vllm_runtime == 'docker' %}
+# Docker-Runtime: SIGTERM an den docker-Client wird an den Container
+# weitergereicht (--rm). Falls der Container trotzdem übrig bleibt (Client
+# gekillt), hier aufräumen, sonst blockiert er Port und VRAM.
+ExecStopPost=-/usr/bin/docker rm -f {{ vllm_container_name }}
+{% endif %}
 
 # Logging
 StandardOutput=append:{{ vllm_log_dir }}/vllm.log

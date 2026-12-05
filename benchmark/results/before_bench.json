@@ -1,0 +1,580 @@
+{
+  "label": "Qwen3.8-27B W4A16 (before)",
+  "model": "Qwen3.8-27B-W4A16-AWQ",
+  "base": "http://localhost:8001/v1",
+  "started": "2026-12-04T20:46:41+0000",
+  "think_off": {
+    "chat_template_kwargs": {
+      "enable_thinking": false
+    }
+  },
+  "think_on": {},
+  "perf": {
+    "decode_single": {
+      "runs": [
+        {
+          "ttft_s": 0.05969305799953872,
+          "completion_tokens": 1024,
+          "decode_tok_s": 45.27449734626946,
+          "e2e_tok_s": 45.19927343090965
+        },
+        {
+          "ttft_s": 0.05898675700154854,
+          "completion_tokens": 1024,
+          "decode_tok_s": 45.32182300101347,
+          "e2e_tok_s": 45.24778921070291
+        },
+        {
+          "ttft_s": 0.059171561999392,
+          "completion_tokens": 1024,
+          "decode_tok_s": 45.29877566343114,
+          "e2e_tok_s": 45.22449632711304
+        }
+      ],
+      "decode_tok_s": {
+        "mean": 45.298,
+        "median": 45.299,
+        "min": 45.274,
+        "max": 45.322,
+        "n": 3
+      },
+      "ttft_s": {
+        "mean": 0.059,
+        "median": 0.059,
+        "min": 0.059,
+        "max": 0.06,
+        "n": 3
+      },
+      "gpu": {
+        "samples": 126,
+        "busy_samples": 126,
+        "power_total_w_mean": 266.4,
+        "power_total_w_max": 273.0,
+        "mem_used_mib_max_per_gpu": 14434.0,
+        "util_mean_pct": 98.9
+      }
+    },
+    "prefill_8000": {
+      "cold": [
+        {
+          "prompt_tokens": 7587,
+          "ttft_s": 5.246303738000279,
+          "prefill_tok_s": 1446.1610266758819
+        },
+        {
+          "prompt_tokens": 7480,
+          "ttft_s": 5.161666978998255,
+          "prefill_tok_s": 1449.144245538226
+        }
+      ],
+      "prefill_tok_s": {
+        "mean": 1447.653,
+        "median": 1447.653,
+        "min": 1446.161,
+        "max": 1449.144,
+        "n": 2
+      },
+      "ttft_cold_s": {
+        "mean": 5.204,
+        "median": 5.204,
+        "min": 5.162,
+        "max": 5.246,
+        "n": 2
+      },
+      "ttft_cached_s": 0.8788458010021714,
+      "gpu": {
+        "samples": 25,
+        "busy_samples": 25,
+        "power_total_w_mean": 269.9,
+        "power_total_w_max": 275.3,
+        "mem_used_mib_max_per_gpu": 15510.0,
+        "util_mean_pct": 99.8
+      }
+    },
+    "prefill_30000": {
+      "cold": [
+        {
+          "prompt_tokens": 27941,
+          "ttft_s": 21.971686651999335,
+          "prefill_tok_s": 1271.6820716837176
+        },
+        {
+          "prompt_tokens": 28025,
+          "ttft_s": 22.04388529899734,
+          "prefill_tok_s": 1271.3276094425473
+        }
+      ],
+      "prefill_tok_s": {
+        "mean": 1271.505,
+        "median": 1271.505,
+        "min": 1271.328,
+        "max": 1271.682,
+        "n": 2
+      },
+      "ttft_cold_s": {
+        "mean": 22.008,
+        "median": 22.008,
+        "min": 21.972,
+        "max": 22.044,
+        "n": 2
+      },
+      "ttft_cached_s": 1.2866171050009143,
+      "gpu": {
+        "samples": 89,
+        "busy_samples": 89,
+        "power_total_w_mean": 275.2,
+        "power_total_w_max": 285.1,
+        "mem_used_mib_max_per_gpu": 15788.0,
+        "util_mean_pct": 99.9
+      }
+    },
+    "concurrency_1": {
+      "streams": 1,
+      "total_tokens": 512,
+      "wall_s": 11.32,
+      "aggregate_tok_s": 45.23,
+      "per_stream_decode_tok_s": {
+        "mean": 45.343,
+        "median": 45.343,
+        "min": 45.343,
+        "max": 45.343,
+        "n": 1
+      },
+      "ttft_s": {
+        "mean": 0.051,
+        "median": 0.051,
+        "min": 0.051,
+        "max": 0.051,
+        "n": 1
+      },
+      "gpu": {
+        "samples": 21,
+        "busy_samples": 21,
+        "power_total_w_mean": 273.7,
+        "power_total_w_max": 274.0,
+        "mem_used_mib_max_per_gpu": 15788.0,
+        "util_mean_pct": 99.0
+      }
+    },
+    "concurrency_2": {
+      "streams": 2,
+      "total_tokens": 1024,
+      "wall_s": 12.15,
+      "aggregate_tok_s": 84.31,
+      "per_stream_decode_tok_s": {
+        "mean": 42.346,
+        "median": 42.346,
+        "min": 42.346,
+        "max": 42.347,
+        "n": 2
+      },
+      "ttft_s": {
+        "mean": 0.078,
+        "median": 0.078,
+        "min": 0.077,
+        "max": 0.078,
+        "n": 2
+      },
+      "gpu": {
+        "samples": 23,
+        "busy_samples": 23,
+        "power_total_w_mean": 259.2,
+        "power_total_w_max": 273.6,
+        "mem_used_mib_max_per_gpu": 15792.0,
+        "util_mean_pct": 99.0
+      }
+    },
+    "concurrency_4": {
+      "streams": 4,
+      "total_tokens": 2048,
+      "wall_s": 12.72,
+      "aggregate_tok_s": 160.98,
+      "per_stream_decode_tok_s": {
+        "mean": 40.585,
+        "median": 40.644,
+        "min": 40.409,
+        "max": 40.644,
+        "n": 4
+      },
+      "ttft_s": {
+        "mean": 0.124,
+        "median": 0.148,
+        "min": 0.051,
+        "max": 0.149,
+        "n": 4
+      },
+      "gpu": {
+        "samples": 24,
+        "busy_samples": 24,
+        "power_total_w_mean": 259.2,
+        "power_total_w_max": 259.9,
+        "mem_used_mib_max_per_gpu": 15792.0,
+        "util_mean_pct": 99.1
+      }
+    }
+  },
+  "quality": {
+    "summary": {
+      "coding": {
+        "pass": 3,
+        "n": 3,
+        "server_errors": 0,
+        "completion_tokens": {
+          "mean": 2486.333,
+          "median": 1798,
+          "min": 1341,
+          "max": 4320,
+          "n": 3
+        },
+        "latency_s": {
+          "mean": 55.85,
+          "median": 40.38,
+          "min": 30.15,
+          "max": 97.02,
+          "n": 3
+        }
+      },
+      "json_extract": {
+        "pass": 3,
+        "n": 3,
+        "server_errors": 0,
+        "completion_tokens": {
+          "mean": 2588.667,
+          "median": 1871,
+          "min": 907,
+          "max": 4988,
+          "n": 3
+        },
+        "latency_s": {
+          "mean": 58.257,
+          "median": 41.98,
+          "min": 20.74,
+          "max": 112.05,
+          "n": 3
+        }
+      },
+      "logic": {
+        "pass": 3,
+        "n": 3,
+        "server_errors": 0,
+        "completion_tokens": {
+          "mean": 1071.667,
+          "median": 935,
+          "min": 855,
+          "max": 1425,
+          "n": 3
+        },
+        "latency_s": {
+          "mean": 24.103,
+          "median": 21.04,
+          "min": 19.26,
+          "max": 32.01,
+          "n": 3
+        }
+      },
+      "math": {
+        "pass": 3,
+        "n": 3,
+        "server_errors": 0,
+        "completion_tokens": {
+          "mean": 13640.333,
+          "median": 12673,
+          "min": 12455,
+          "max": 15793,
+          "n": 3
+        },
+        "latency_s": {
+          "mean": 308.557,
+          "median": 286.38,
+          "min": 281.42,
+          "max": 357.87,
+          "n": 3
+        }
+      },
+      "needle_28k": {
+        "pass": 3,
+        "n": 3,
+        "server_errors": 0,
+        "completion_tokens": {
+          "mean": 11.667,
+          "median": 12,
+          "min": 11,
+          "max": 12,
+          "n": 3
+        },
+        "latency_s": {
+          "mean": 20.623,
+          "median": 20.6,
+          "min": 20.58,
+          "max": 20.69,
+          "n": 3
+        }
+      },
+      "tool_call": {
+        "pass": 3,
+        "n": 3,
+        "server_errors": 0,
+        "completion_tokens": {
+          "mean": 158.333,
+          "median": 160,
+          "min": 144,
+          "max": 171,
+          "n": 3
+        },
+        "latency_s": {
+          "mean": 3.83,
+          "median": 3.87,
+          "min": 3.51,
+          "max": 4.11,
+          "n": 3
+        }
+      }
+    },
+    "total_pass": 18,
+    "total": 18,
+    "runs": [
+      {
+        "task": "coding",
+        "ok": true,
+        "note": "",
+        "finish": "stop",
+        "prompt_tokens": 257,
+        "completion_tokens": 1798,
+        "reasoning_chars": 5635,
+        "content_chars": 1280,
+        "latency_s": 40.38,
+        "ttft_s": 0.195,
+        "answer_excerpt": ".move_to_end(key)\n            else:\n                if len(cache) >= capacity:\n                    cache.popitem(last=False)\n                cache[key] = value\n        elif op[0] == \"get\":\n            key = op[1]\n            if key in cache:\n                results.append(cache[key])\n                cache.move_to_end(key)\n            else:\n                results.append(-1)\n\n    return results\n```"
+      },
+      {
+        "task": "math",
+        "ok": true,
+        "note": "got='310' want=310",
+        "finish": "stop",
+        "prompt_tokens": 115,
+        "completion_tokens": 12455,
+        "reasoning_chars": 25016,
+        "content_chars": 1728,
+        "latency_s": 281.42,
+        "ttft_s": 0.109,
+        "answer_excerpt": "nd{array}\n\\]\n\nThere are \\(61\\) squarefree integers up to \\(100\\) (by inclusion-exclusion: exclude multiples of \\(4,9,25,49\\), then add back overlaps), and the \\(16\\) listed in the non-\\(1\\) rows leave \\(45\\).\n\nTherefore the total number of ordered pairs is\n\n\\[\n1\\cdot 10^2+1\\cdot 7^2+1\\cdot 5^2+2\\cdot 4^2+3\\cdot 3^2+8\\cdot 2^2+45\\cdot 1^2.\n\\]\n\nCompute:\n\n\\[\n100+49+25+32+27+32+45=310.\n\\]\n\nANSWER: 310"
+      },
+      {
+        "task": "logic",
+        "ok": true,
+        "note": "got='David, 4' want=('David', 4)",
+        "finish": "stop",
+        "prompt_tokens": 227,
+        "completion_tokens": 935,
+        "reasoning_chars": 2710,
+        "content_chars": 489,
+        "latency_s": 21.04,
+        "ttft_s": 0.188,
+        "answer_excerpt": " 3.\n\nSince house 1 is Clara, David/Ben can only be in houses 3/4 or 4/5. Houses 3/4 are impossible because it would force a conflict with the rabbit in house 3 and Eva not being in house 5.\n\nSo David is in house 4 and Ben is in house 5. Ben owns the parrot, and the fish owner lives directly next to the parrot owner. The only neighbor of house 5 is house 4, so David owns the fish.\n\nANSWER: David, 4"
+      },
+      {
+        "task": "tool_call",
+        "ok": true,
+        "note": "weather=True currency=True calls=['convert_currency', 'get_weather']",
+        "finish": "tool_calls",
+        "prompt_tokens": 446,
+        "completion_tokens": 144,
+        "reasoning_chars": 217,
+        "content_chars": 2,
+        "latency_s": 3.51,
+        "ttft_s": 0.319,
+        "answer_excerpt": "\n\n"
+      },
+      {
+        "task": "json_extract",
+        "ok": true,
+        "note": "ok",
+        "finish": "stop",
+        "prompt_tokens": 185,
+        "completion_tokens": 907,
+        "reasoning_chars": 2806,
+        "content_chars": 338,
+        "latency_s": 20.74,
+        "ttft_s": 0.508,
+        "answer_excerpt": "{\n  \"company\": \"Nordlicht Logistik GmbH\",\n  \"contact_name\": \"Dr. Petra Lindqvist\",\n  \"contact_email\": \"petra.lindqvist@nordlicht-log.de\",\n  \"additional_warehouses\": 3,\n  \"budget_eur\": 48500,\n  \"go_live_deadline\": \"2026-06-30\",\n  \"risks\": [\n    \"The Hamburg site still runs old scanner firmware\",\n    \"IT freeze starts on 2026-06-15\"\n  ]\n}"
+      },
+      {
+        "task": "needle_28k",
+        "ok": true,
+        "note": "want=8093-OSPREY-93 got='8093-OSPREY-93'",
+        "finish": "stop",
+        "prompt_tokens": 26160,
+        "completion_tokens": 12,
+        "reasoning_chars": 0,
+        "content_chars": 14,
+        "latency_s": 20.58,
+        "ttft_s": 20.327,
+        "answer_excerpt": "8093-OSPREY-93"
+      },
+      {
+        "task": "coding",
+        "ok": true,
+        "note": "",
+        "finish": "stop",
+        "prompt_tokens": 257,
+        "completion_tokens": 4320,
+        "reasoning_chars": 15223,
+        "content_chars": 1168,
+        "latency_s": 97.02,
+        "ttft_s": 0.21,
+        "answer_excerpt": "  cache[key] = value\n            else:\n                if len(cache) >= capacity:\n                    cache.popitem(last=False)\n                cache[key] = value\n        elif op[0] == \"get\":\n            _, key = op\n            if key in cache:\n                cache.move_to_end(key)\n                result.append(cache[key])\n            else:\n                result.append(-1)\n\n    return result\n```"
+      },
+      {
+        "task": "math",
+        "ok": true,
+        "note": "got='310' want=310",
+        "finish": "stop",
+        "prompt_tokens": 115,
+        "completion_tokens": 15793,
+        "reasoning_chars": 31678,
+        "content_chars": 1962,
+        "latency_s": 357.87,
+        "ttft_s": 0.108,
+        "answer_excerpt": " & 8 & 32 \\\\\n1 & 25<d\\le 100 & 45 \\text{ squarefree integers} & 45 & 45\n\\end{array}\n\\]\n\nThe last count \\(45\\) is the number of squarefree integers from \\(26\\) to \\(100\\). There are \\(61\\) squarefree integers up to \\(100\\) and \\(16\\) up to \\(25\\), so \\(61-16=45\\).\n\nAdding the contributions:\n\n\\[\n100+49+25+32+27+32+45=310.\n\\]\n\nTherefore, the number of ordered pairs is\n\n\\[\n\\boxed{310}.\n\\]\n\nANSWER: 310"
+      },
+      {
+        "task": "logic",
+        "ok": true,
+        "note": "got='David, 4' want=('David', 4)",
+        "finish": "stop",
+        "prompt_tokens": 227,
+        "completion_tokens": 1425,
+        "reasoning_chars": 3829,
+        "content_chars": 424,
+        "latency_s": 32.01,
+        "ttft_s": 0.188,
+        "answer_excerpt": "ince the rabbit is in house 3 and Anna owns the cat, the dog must be in house 1 and Anna in house 2.\n\nThat leaves houses 3, 4, and 5. David lives directly left of Ben, so the only arrangement satisfying all clues is:\n\n- House 1: Clara, dog  \n- House 2: Anna, cat  \n- House 3: Eva, rabbit  \n- House 4: David, fish  \n- House 5: Ben, parrot  \n\nDavid owns the fish and lives in house 4.\n\nANSWER: David, 4"
+      },
+      {
+        "task": "tool_call",
+        "ok": true,
+        "note": "weather=True currency=True calls=['convert_currency', 'get_weather']",
+        "finish": "tool_calls",
+        "prompt_tokens": 446,
+        "completion_tokens": 160,
+        "reasoning_chars": 248,
+        "content_chars": 2,
+        "latency_s": 3.87,
+        "ttft_s": 0.32,
+        "answer_excerpt": "\n\n"
+      },
+      {
+        "task": "json_extract",
+        "ok": true,
+        "note": "ok",
+        "finish": "stop",
+        "prompt_tokens": 185,
+        "completion_tokens": 4988,
+        "reasoning_chars": 16017,
+        "content_chars": 347,
+        "latency_s": 112.05,
+        "ttft_s": 0.158,
+        "answer_excerpt": "{\n  \"company\": \"Nordlicht Logistik GmbH\",\n  \"contact_name\": \"Dr. Petra Lindqvist\",\n  \"contact_email\": \"petra.lindqvist@nordlicht-log.de\",\n  \"additional_warehouses\": 3,\n  \"budget_eur\": 48500,\n  \"go_live_deadline\": \"2026-06-30\",\n  \"risks\": [\n    \"Hamburg site still runs the old scanner firmware\",\n    \"Customer IT freeze starts on 2026-06-15\"\n  ]\n}"
+      },
+      {
+        "task": "needle_28k",
+        "ok": true,
+        "note": "want=4022-KESTREL-69 got='4022-KESTREL-69'",
+        "finish": "stop",
+        "prompt_tokens": 26273,
+        "completion_tokens": 12,
+        "reasoning_chars": 0,
+        "content_chars": 15,
+        "latency_s": 20.69,
+        "ttft_s": 20.437,
+        "answer_excerpt": "4022-KESTREL-69"
+      },
+      {
+        "task": "coding",
+        "ok": true,
+        "note": "",
+        "finish": "stop",
+        "prompt_tokens": 257,
+        "completion_tokens": 1341,
+        "reasoning_chars": 3799,
+        "content_chars": 1266,
+        "latency_s": 30.15,
+        "ttft_s": 0.21,
+        "answer_excerpt": "esult.append(-1)\n        elif op[0] == \"put\":\n            _, key, value = op\n            if capacity <= 0:\n                continue\n\n            if key in cache:\n                cache[key] = value\n                cache.move_to_end(key)\n            else:\n                if len(cache) == capacity:\n                    cache.popitem(last=False)\n                cache[key] = value\n\n    return result\n```"
+      },
+      {
+        "task": "math",
+        "ok": true,
+        "note": "got='310' want=310",
+        "finish": "stop",
+        "prompt_tokens": 115,
+        "completion_tokens": 12673,
+        "reasoning_chars": 24520,
+        "content_chars": 1390,
+        "latency_s": 286.38,
+        "ttft_s": 0.109,
+        "answer_excerpt": "ee integers from }26\\text{ to }100 & 45 & 45\n\\end{array}\n\\]\n\nIt remains to check the last count: the squarefree integers from \\(26\\) to \\(100\\). There are \\(75\\) integers in that range. Excluding multiples of \\(4,9,25,49\\), and adding back overlaps, we get\n\n\\[\n75-\\bigl(19+9+3+2\\bigr)+(2+1)=75-33+3=45.\n\\]\n\nTherefore the total number of ordered pairs is\n\n\\[\n100+49+25+32+27+32+45=310.\n\\]\n\nANSWER: 310"
+      },
+      {
+        "task": "logic",
+        "ok": true,
+        "note": "got='David, 4' want=('David', 4)",
+        "finish": "stop",
+        "prompt_tokens": 227,
+        "completion_tokens": 855,
+        "reasoning_chars": 2413,
+        "content_chars": 439,
+        "latency_s": 19.26,
+        "ttft_s": 0.188,
+        "answer_excerpt": "rectly left of Ben, so the only possible placements without conflict are:\n\n- David in 4, Ben in 5.\n\nThen house 3 has the rabbit. Anna owns the cat, and the dog is directly left of the cat, so Anna must be in house 2 with the cat, making house 1 the dog. That leaves Eva in house 3 with the rabbit, and David in house 4. The fish must be next to Ben\u2019s parrot, so David owns the fish.\n\nANSWER: David, 4"
+      },
+      {
+        "task": "tool_call",
+        "ok": true,
+        "note": "weather=True currency=True calls=['convert_currency', 'get_weather']",
+        "finish": "tool_calls",
+        "prompt_tokens": 446,
+        "completion_tokens": 171,
+        "reasoning_chars": 293,
+        "content_chars": 2,
+        "latency_s": 4.11,
+        "ttft_s": 0.319,
+        "answer_excerpt": "\n\n"
+      },
+      {
+        "task": "json_extract",
+        "ok": true,
+        "note": "ok",
+        "finish": "stop",
+        "prompt_tokens": 185,
+        "completion_tokens": 1871,
+        "reasoning_chars": 5943,
+        "content_chars": 359,
+        "latency_s": 41.98,
+        "ttft_s": 0.158,
+        "answer_excerpt": "{\n  \"company\": \"Nordlicht Logistik GmbH\",\n  \"contact_name\": \"Dr. Petra Lindqvist\",\n  \"contact_email\": \"petra.lindqvist@nordlicht-log.de\",\n  \"additional_warehouses\": 3,\n  \"budget_eur\": 48500,\n  \"go_live_deadline\": \"2026-06-30\",\n  \"risks\": [\n    \"The Hamburg site still runs the old scanner firmware.\",\n    \"The customer's IT freeze starts on 2026-06-15.\"\n  ]\n}"
+      },
+      {
+        "task": "needle_28k",
+        "ok": true,
+        "note": "want=3235-ALPHA-41 got='3235-ALPHA-41'",
+        "finish": "stop",
+        "prompt_tokens": 26180,
+        "completion_tokens": 11,
+        "reasoning_chars": 0,
+        "content_chars": 13,
+        "latency_s": 20.6,
+        "ttft_s": 20.37,
+        "answer_excerpt": "3235-ALPHA-41"
+      }
+    ],
+    "sampling": {
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "top_k": 20,
+      "min_p": 0.0
+    },
+    "max_tokens": 16384
+  },
+  "finished": "2026-12-04T21:13:05+0000"
+}

@@ -134,6 +134,26 @@
         virtualenv: "{{ vllm_venv_dir }}"
       become_user: "{{ vllm_user }}"
 
+    # ── Docker-Runtime (vllm_runtime: docker) ────────────────
+    # Image vorab ziehen (mehrere GB), damit der Dienststart nicht am Pull
+    # hängt (TimeoutStartSec). Mit @sha256-Digest gepinnt ist das idempotent.
+    - name: Cache-Verzeichnis für den vLLM-Container anlegen
+      ansible.builtin.file:
+        path: "{{ vllm_docker_cache_dir }}"
+        state: directory
+        owner: "{{ vllm_user }}"
+        group: "{{ vllm_user }}"
+        mode: '0755'
+      when: vllm_runtime == 'docker'
+
+    - name: vLLM-Docker-Image ziehen
+      ansible.builtin.command:
+        cmd: "docker pull {{ vllm_docker_image }}"
+      register: vllm_docker_pull
+      changed_when: "'Downloaded newer image' in vllm_docker_pull.stdout"
+      when: vllm_runtime == 'docker'
+      notify: vLLM neu starten
+
     # ── Start-Skript ─────────────────────────────────────────
 
     - name: vLLM Start-Skript deployen

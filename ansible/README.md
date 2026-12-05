@@ -23,7 +23,7 @@ is stopped + disabled, so the active engine gets the full GPU.
                   ──────────────────────         ──────────────────────
                   Parallel Agents               Single requests
                   PagedAttention / Batching      Model switching, Web UI
-                  AWQ (awq_marlin), PP=2          GGUF / Q4_K_M, Auto-Split
+                  Docker image, TP=2, MTP       GGUF / Q4_K_M, Auto-Split
                               │                              │
                               └──────────────┬───────────────┘
                                              ▼
@@ -90,6 +90,8 @@ ansible/
         ├── tasks/main.yml            ← Deploy watchdog scripts + systemd units
         └── templates/                ← vllm-watchdog.sh, vpn-watchdog.sh
 
+../benchmark/                         ← bench.py / collect.sh / summarize.py + results/
+../doc/upgrade-qwen4/                 ← Qwen3.8 → Qwen4 upgrade: baseline, plan, after-report, article
 ../doc/analysis-and-fix-plan.md       ← Analysis & rationale for the configuration
 ```
 
@@ -105,63 +107,98 @@ inference_engine: "vllm"    # "vllm" | "ollama" — only ONE runs at a time
 ### Ollama
 ```yaml
 ollama_models:
-  - "qwen3.8:27b"          # Primary model (dense 27B VLM, splits across 2 GPUs)
-  # - "qwen3.6:35b-a3b"   # MoE predecessor (optional)
+  - "qwen3.8:27b"          # Ollama model (independent of the vLLM model)
 ollama_num_ctx: 32768      # → set as OLLAMA_CONTEXT_LENGTH
 ollama_port: 11434
 ```
 
-### vLLM
-```yaml
-vllm_enabled: true                  # false = don't install vLLM at all
+### vLLM — active model: Qwen4-35B-A3B
 
-vllm_model: "philbert440/Qwen3.8-27B-W4A16-AWQ"  # INT4 W4A16, ~19.5 GB, 2 GPUs
-vllm_quantization: "none"           # auto-detect from checkpoint (compressed-tensors)
-vllm_attention_backend: "TRITON_ATTN"  # Blackwell-compatible (FLASH_ATTN is broken)
-vllm_enforce_eager: true            # CUDA graphs off (deadlock fix); MTP needs none
-vllm_port: 8001
-vllm_max_num_seqs: 4                # full 262K sequences in parallel (more for short)
-vllm_gpu_memory_utilization: "0.95" # Full GPU (no co-tenant)
-vllm_tensor_parallel_size: 2        # TP over both cards (no NVLink/P2P)
-vllm_pipeline_parallel_size: 1
-```
-
-> **VRAM note:** Since only one engine runs at a time, the full 32 GB is available
-> to it. `Qwen3.8-27B-W4A16` (~19.5 GB weights) is sharded across both RTX 5060 Ti
-> via **Tensor Parallelism**; KV cache for 262K context fits comfortably in the
-> remaining space thanks to the hybrid architecture (only 16 of 64 layers use full
-> attention + GQA → fp8 KV ≈ 8 KiB/token/GPU).
-
-### Context window (262K)
-
-Qwen3.8-27B's **native** context is 262,144 tokens — no YaRN/RoPE scaling needed,
-no quality loss. The hybrid architecture makes this cheap: only 16 full-attention
-layers × 4 GQA KV-heads → fp8 KV ≈ **16 KiB/token total** (8 KiB/GPU under TP=2).
-A full 262K sequence costs ~2.1 GiB KV total, vs ~8 GiB for Qwen3-32B at 64K.
+Qwen4-35B-A3B is a MoE model: 35B total / ~3B active parameters, plus a 20B-parameter
+n-gram embedding table, an MTP module and a vision encoder; 1M tokens native context.
+The deployed checkpoint is the community quant `Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE`
+(INT4 experts, FP8 n-gram table, rest BF16; 45.8 GB on disk). Qwen's official FP8
+checkpoint does not fit 2 × 16 GB.
 
 ```yaml
-vllm_max_model_len: 262144   # native max; >262K (up to 1M) via YaRN override
-vllm_kv_cache_dtype: "fp8"   # halves KV VRAM — the main lever
-vllm_rope_scaling: ""        # NOT needed for ≤262K (native)
-vllm_cpu_offload_gb: 0       # fallback: spill weights to the 64 GB RAM (slow)
+vllm_runtime: "docker"            # Qwen4 is in no pip release yet → vllm/vllm-openai:qwen4
+vllm_docker_image: "vllm/vllm-openai:qwen4@sha256:63a1…"   # pinned by digest
+vllm_model: "Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE"
+vllm_model_revision: "ee8dacf40c7a45f43a4ede1843499e99cbfb09b1"
+vllm_served_model_name: "qwen4-35b-a3b"
+vllm_trust_remote_code: true      # Qwen4 tokenizer/processor code
+vllm_tool_call_parser: "qwen4"
+vllm_reasoning_parser: "qwen4"
+vllm_max_model_len: 213312        # largest value that fits (see below)
+vllm_gpu_memory_utilization: ""   # omitted — KV cache is sized explicitly instead
+vllm_kv_cache_dtype: "fp8"
+vllm_max_num_seqs: 4
+vllm_max_num_batched_tokens: 4096 # must be ≥ attention block size (2112)
+vllm_speculative_config: '{"method":"mtp","num_speculative_tokens":1,"index_share_for_mtp_iteration":true}'
+vllm_enforce_eager: false         # CUDA graphs on
+vllm_tensor_parallel_size: 2      # TP over both cards (no NVLink/P2P)
+vllm_extra_args:                  # Qwen4-specific flags, explained in all.yml
+  - "--engram-config.disk_offload true"     # n-gram table read from NVMe
+  - "--cpu-offload-gb 2"
+  - "--cpu-offload-params visual"           # vision tower in host RAM (UVA)
+  - "--kv-cache-memory-bytes 1600000000"    # 1.6 GB KV per GPU
+  # … plus --disable-custom-all-reduce, --disable-flashinfer-autotune, --limit-mm-per-prompt
 ```
 
-Going beyond 262K (up to 1M) requires a nested YaRN override (see the comment at
-`vllm_rope_scaling` in `group_vars/all.yml`) — but static YaRN slightly hurts
-short-context quality, so only enable it when actually needed.
+**Runtime switch.** `vllm_runtime: venv` runs `vllm serve` from the pip venv
+(`/opt/vllm/env`); `docker` runs the same arguments in a container in the foreground.
+In both cases systemd starts `/opt/vllm/start.sh`, so port 8001, the log file and the
+watchdog are unchanged. In Docker mode the HF cache is mounted read-only with
+`HF_HUB_OFFLINE=1`, so **download the weights before deploying**:
 
-**Using the 64 GB RAM / disk — what actually works:**
-- `vllm_cpu_offload_gb: N` moves **N GiB of weights per GPU** into RAM, freeing VRAM
-  for more KV. This is the way to "use the RAM", but weights then stream over PCIe
-  every forward pass → noticeably slower (worse with no-P2P pipeline parallel). Use
-  only if fp8 + YaRN still won't fit, and raise it in small steps (e.g. 4–8).
-- `--swap-space` (CPU RAM) and LMCache (RAM/NVMe) offload **inactive/preempted** KV
-  for *reuse and scheduling* — they do **not** extend one request's max window.
-- **Never** put KV on a spinning HDD; even NVMe is only worthwhile for KV *reuse*,
-  not for the live attention window.
+```bash
+HF_HUB_DISABLE_XET=1 HF_HOME=/opt/vllm/hf_cache /opt/vllm/env/bin/hf download \
+  Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE --revision ee8dacf40c7a45f43a4ede1843499e99cbfb09b1
+```
 
-> If you run many concurrent 262K requests, lower `vllm_max_num_seqs` (e.g. 2–4) to
-> avoid constant preemption — a single 262K sequence needs ~2.1 GiB of fp8 KV.
+(`HF_HUB_DISABLE_XET=1`: the xet backend stalled repeatedly on this host's Wi-Fi.)
+
+### Memory budget and context window (213K)
+
+Measured per GPU (15.48 GiB usable): 12.37 GiB weights incl. MTP, of which 0.42 GiB
+vision tower are moved to host RAM → 11.93 GiB; ~1.1 GiB peak activations; 0.24 GiB
+CUDA graphs; **1.49 GiB fp8 KV cache = 215,119 tokens**. That is enough for one
+sequence of 213,312 tokens — the full 262K (and certainly the native 1M) does not fit.
+
+> **Why the KV size is fixed by hand:** this vLLM build defaults to an "extensible"
+> KV cache that is sized after warmup and keeps a reserve for allocator growth. With
+> ~12 GiB of weights on a 16 GB card that reserve swallows the whole KV cache ("0 KV
+> cache blocks"). The start-up log line "Replace gpu_memory_utilization config with
+> `--kv-cache-memory=…`" prints the size the profiling planner allows (1.65 GiB here);
+> `--kv-cache-memory-bytes` slightly below it makes the model fit. Do not set
+> `--gpu-memory-utilization` together with it.
+
+Other levers and their measured effect (details in
+`../doc/upgrade-qwen4/03-after-qwen4-characteristics.md`):
+- MTP off: +0.34 GiB weights freed, −30 % single-stream decode.
+- `--language-model-only` (no vision): +0.44 GiB, loses image input.
+- `--max-num-batched-tokens 8192`: ~0.5 GiB more activations → no KV left.
+
+Clients configured for 262K (e.g. an agent harness `context_length`) must be set to
+≤ 213,312.
+
+### Measured performance (2026-12-04)
+
+| | Qwen3.8-27B (before) | Qwen4-35B-A3B (now) |
+|---|---:|---:|
+| Decode, 1 stream | 45 tok/s | 144 tok/s (101 without MTP) |
+| Prefill, ~30k tokens | 1,272 tok/s | 5,992 tok/s |
+| Aggregate, 4 streams | 161 tok/s | 355 tok/s |
+| Start-up to ready | ~1.5 min | ~3 min |
+
+Method and raw data: `../benchmark/` (`bench.py`, run on the host against localhost).
+
+### Rollback to Qwen3.8-27B
+
+The venv (vLLM 0.22.0) and the Qwen3.8 weights are still installed. Replace the vLLM
+values with the rollback block at the end of the vLLM section in `group_vars/all.yml`
+(`vllm_runtime: "venv"`, model, parsers `qwen3_coder`/`qwen3`, 262144 context, …) and
+run `--tags vllm`.
 
 ---
 
@@ -300,7 +337,7 @@ curl http://localhost:11434/v1/chat/completions \
 ```bash
 curl http://localhost:8001/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -d '{"model":"Qwen3.8-27B-W4A16-AWQ","messages":[{"role":"user","content":"Hello!"}]}'
+  -d '{"model":"qwen4-35b-a3b","messages":[{"role":"user","content":"Hello!"}],"reasoning_effort":"none"}'
 ```
 
 ### Python (OpenAI SDK) — Active Engine Endpoint
@@ -322,17 +359,14 @@ vllm is started with OpenAI-compatible tool calling enabled:
 
 ```yaml
 vllm_enable_tool_calling: true
-vllm_tool_call_parser: "qwen3_coder"  # Qwen3.5/3.6/3.8 (all variants) — official
-vllm_reasoning_parser: "qwen3"         # splits <think>…</think> into reasoning_content
+vllm_tool_call_parser: "qwen4"     # Qwen4 chat format
+vllm_reasoning_parser: "qwen4"     # thinking → reasoning field, content stays clean
 ```
 
-> **The parser must match the model's tool-call format.** Qwen3.8-27B (like all
-> Qwen3.5/3.6 models) uses the `qwen3_coder` format. `hermes` is only correct for
-> the older dense Qwen3 models (`Qwen/Qwen3-32B-AWQ`) and Qwen2.5. A mismatched
-> parser is the usual reason tool calls are returned as plain text instead of
-> structured `tool_calls`. `--reasoning-parser qwen3` is mandatory in practice:
-> the chat template opens every assistant turn with `<think>`, so without it the
-> reasoning block lands in `content` and eats the token budget.
+> **The parser must match the model's chat format.** Qwen4 uses its own format →
+> `qwen4`. Qwen3.5/3.6/3.8 use `qwen3_coder` + `qwen3`; `hermes` is only correct for
+> the older dense Qwen3 models and Qwen2.5. A mismatched parser is the usual reason
+> tool calls are returned as plain text instead of structured `tool_calls`.
 
 Test it:
 
@@ -340,7 +374,7 @@ Test it:
 curl http://localhost:8001/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "Qwen3.8-27B-W4A16-AWQ",
+    "model": "qwen4-35b-a3b",
     "messages": [{"role":"user","content":"What is the weather in Berlin?"}],
     "tools": [{
       "type": "function",
@@ -358,13 +392,8 @@ curl http://localhost:8001/v1/chat/completions \
   }'
 ```
 
-A working response contains `choices[0].message.tool_calls` (with the thinking
-text separated into `reasoning_content`), not a tool call embedded in `content`.
-
-> **Note (streaming + reasoning):** with the `hermes` parser, tool-call parsing in
-> **streaming** mode has had edge cases across vLLM versions. If a streamed
-> `tool_calls` arrives as raw text, use non-streaming for tool-calling requests or
-> upgrade vLLM (`update.yml --tags vllm`).
+A working response contains `choices[0].message.tool_calls`, not a tool call
+embedded in `content`. Verified for two parallel tool calls in the benchmark suite.
 
 ---
 
@@ -403,14 +432,13 @@ watch -n1 nvidia-smi
 
 ---
 
-## More vLLM Models (real, fit in 32 GB with TP=2)
+## Other vLLM Models (fit in 32 GB with TP=2)
 
 ```yaml
-# In group_vars/all.yml or via -e flag:
-vllm_model: "philbert440/Qwen3.8-27B-W4A16-AWQ"  # ~19.5 GB — all-round (default), quantization: "none"
-vllm_model: "Qwen/Qwen3.8-27B-FP8"               # ~28 GB — official FP8, quantization: "none"
+# Qwen4-35B-A3B (default) — see above; needs vllm_runtime: docker for now
+vllm_model: "philbert440/Qwen3.8-27B-W4A16-AWQ"  # ~19.5 GB dense 27B, venv vLLM ≥ 0.17,
+                                                 # parsers qwen3_coder/qwen3, 262K context
 vllm_model: "Qwen/Qwen3-14B-AWQ"                 # ~10 GB — faster, quantization: "awq_marlin"
-vllm_model: "cyankiwi/Qwen3.6-35B-A3B-AWQ-4bit"  # ~20 GB — MoE predecessor, quantization: "awq_marlin"
 ```
 
 > **Quantization flag:** compressed-tensors / FP8 checkpoints auto-detect →
@@ -425,14 +453,15 @@ Hermes version):
 
 ```yaml
 provider: openai-api
-model: Qwen3.8-27B-W4A16-AWQ        # = --served-model-name (repo basename)
+model: qwen4-35b-a3b                # = vllm_served_model_name
 api_base: http://localhost:8001/v1  # or the LAN host, e.g. http://172.30.0.15:8001/v1
 api_key: EMPTY                      # vllm_api_key is empty (no auth on LAN)
+context_length: 213312              # served maximum — not 262144
 ```
 
-Recommended request-side settings for this model (official Qwen sampling):
-thinking mode `temperature 1.0, top_p 0.95, top_k 20`; non-thinking
-`temperature 0.7, top_p 0.80, presence_penalty 1.5`. Thinking is ON by default —
-per request `"chat_template_kwargs": {"enable_thinking": false}` disables it,
-`{"reasoning_effort": "low"}` makes it adaptive. Give agentic tasks generous
-`max_tokens` — the model expects room to reason before answering.
+Recommended request-side settings (Qwen4 model card): thinking mode
+`temperature 1.0, top_p 0.95, top_k 20`; non-thinking `temperature 0.7, top_p 0.80,
+top_k 20, presence_penalty 1.5`. Thinking is ON by default (`reasoning_effort: high`).
+Per request, `"reasoning_effort"` accepts `xhigh`, `high`, `low` or `none`;
+`"chat_template_kwargs": {"enable_thinking": false}` also turns it off. Lower effort
+is not always faster end-to-end in multi-turn agentic work.

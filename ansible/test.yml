@@ -101,7 +101,7 @@
         method: POST
         body_format: json
         body:
-          model: "{{ vllm_model.split('/')[-1] }}"
+          model: "{{ vllm_served_model_name | default(vllm_model.split('/')[-1]) }}"
           messages:
             - role: user
               content: "Antworte nur mit 'OK' wenn du funktionierst."

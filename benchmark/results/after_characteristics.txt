@@ -1,0 +1,162 @@
+
+===== timestamp =====
+2026-12-04T23:25:00+00:00
+
+===== host =====
+inferencekoriander
+6.18.34-061834-generic
+PRETTY_NAME="Ubuntu 24.04.4 LTS"
+CPU(s):                                  32
+Model name:                              AMD Ryzen 9 9950X 16-Core Processor
+CPU(s) scaling MHz:                      38%
+               total        used        free      shared  buff/cache   available
+Mem:              60          13           0           1          48          46
+Swap:              7           0           7
+/dev/nvme0n1p5  960G  227G  685G  25% /
+
+===== gpu =====
+index, name, compute_cap, memory.total [MiB], memory.used [MiB], power.limit [W], pcie.link.gen.current, pcie.link.width.current
+0, NVIDIA GeForce RTX 5060 Ti, 12.0, 16311 MiB, 14936 MiB, 180.00 W, 5, 8
+1, NVIDIA GeForce RTX 5060 Ti, 12.0, 16311 MiB, 14944 MiB, 180.00 W, 5, 8
+595.99.02
+	[4mGPU0	GPU1	CPU Affinity	NUMA Affinity	GPU NUMA ID[0m
+GPU0	 X 	PHB	0-31	0		N/A
+GPU1	PHB	 X 	0-31	0		N/A
+
+Legend:
+
+===== systemd unit =====
+ExecStart={ path=/opt/vllm/start.sh ; argv[]=/opt/vllm/start.sh ; ignore_errors=no ; start_time=[Fri 2026-12-04 23:21:55 UTC] ; stop_time=[n/a] ; pid=134498 ; code=(null) ; status=0/0 }
+ActiveState=active
+SubState=running
+ActiveEnterTimestamp=Fri 2026-12-04 23:21:55 UTC
+enabled
+
+===== start script (/opt/vllm/start.sh) =====
+#!/usr/bin/env bash
+# ============================================================
+#  vLLM Start-Skript
+#  Generiert von Ansible — nicht manuell bearbeiten.
+#  Änderungen in group_vars/all.yml vornehmen.
+#  Runtime: docker (vllm/vllm-openai:qwen4@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286)
+# ============================================================
+set -euo pipefail
+
+# Docker-Runtime: vLLM läuft im Image vllm/vllm-openai:qwen4@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286.
+# Der Container läuft im Vordergrund (kein -d), damit systemd ihn wie einen
+# normalen Prozess überwacht (Restart=, Log-Datei, Watchdog bleiben gleich).
+# --network host: vLLM lauscht direkt auf Port 8001 des Hosts.
+# HF-Cache read-only + HF_HUB_OFFLINE=1: Gewichte vorher herunterladen
+# (hf download … --revision …), der Container lädt nichts nach.
+docker rm -f "vllm" >/dev/null 2>&1 || true
+
+exec docker run --rm --name "vllm" \
+  --gpus all --ipc=host --network host \
+  -v "/opt/vllm/hf_cache:/root/.cache/huggingface/hub:ro" \
+  -v "/opt/vllm/docker_cache:/root/.cache/vllm" \
+  -e HF_HUB_OFFLINE=1 \
+  -e CUDA_VISIBLE_DEVICES=0,1 \
+  -e NCCL_P2P_DISABLE=1 \
+  -e NCCL_CUMEM_ENABLE="0" \
+  -e PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True" \
+  "vllm/vllm-openai:qwen4@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286" "Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE" \
+  --host "0.0.0.0" \
+  --port 8001 \
+  --revision "ee8dacf40c7a45f43a4ede1843499e99cbfb09b1" \
+  --trust-remote-code \
+  --enable-prefix-caching \
+  --enable-chunked-prefill \
+  --enable-auto-tool-choice \
+  --tool-call-parser qwen4 \
+  --reasoning-parser qwen4 \
+  --max-model-len 213312 \
+  --kv-cache-dtype fp8 \
+  --speculative-config '{"method":"mtp","num_speculative_tokens":1,"index_share_for_mtp_iteration":true}' \
+  --max-num-seqs 4 \
+  --max-num-batched-tokens 4096 \
+  --tensor-parallel-size 2 \
+  --served-model-name "qwen4-35b-a3b" \
+  --disable-custom-all-reduce \
+  --engram-config.disk_offload true \
+  --limit-mm-per-prompt '{"image":4,"video":0}' \
+  --disable-flashinfer-autotune \
+  --cpu-offload-gb 2 \
+  --cpu-offload-params visual \
+  --kv-cache-memory-bytes 1600000000 \
+
+
+===== api =====
+{"version":"0.1.dev26393+gf247de72b"}
+{"object":"list","data":[{"id":"qwen4-35b-a3b","object":"model","created":1796426702,"owned_by":"vllm","root":"Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE","parent":null,"max_model_len":213312,"permission":[{"id":"modelperm-85c78b1b162ef695","object":"model_permission","created":1796426702,"allow_create_engine":false,"allow_sampling":true,"allow_logprobs":true,"allow_search_indices":false,"allow_view":true,"allow_fine_tuning":false,"organization":"*","group":null,"is_blocking":false}]}]}
+
+===== container =====
+image=vllm/vllm-openai:qwen4@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286 digest=sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286 created=2026-12-04T23:21:55.386018692Z restart=no
+repo_digests=[vllm/vllm-openai@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286] size=9696126976
+vllm 0.1.dev26393+gf247de72b torch 2.14.0+cu132 cuda 13.2 transformers 5.24.1
+compressed-tensors                       0.20.1
+flashinfer-cubin                         0.7.6
+flashinfer-jit-cache                     0.7.6+cu130
+flashinfer-jit-cache-sm100a              0.7.6+cu130
+flashinfer-jit-cache-sm103a              0.7.6+cu130
+flashinfer-jit-cache-sm120f              0.7.6+cu130
+flashinfer-jit-cache-sm80                0.7.6+cu130
+flashinfer-jit-cache-sm89                0.7.6+cu130
+flashinfer-jit-cache-sm90a               0.7.6+cu130
+flashinfer-python                        0.7.6
+nvidia-nccl-cu13                         2.31.2
+triton                                   3.8.0
+
+===== startup log (last start) =====
+(APIServer pid=1) INFO 12-04 23:21:59 [startup.py:38]   █▄█▀ █     █     █     █  model   Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE
+(APIServer pid=1) INFO 12-04 23:21:59 [startup.py:96] non-default args: {'model_tag': 'Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE', 'enable_auto_tool_choice': True, 'tool_call_parser': 'qwen4', 'host': '0.0.0.0', 'port': 8001, 'model': 'Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE', 'trust_remote_code': True, 'revision': 'ee8dacf40c7a45f43a4ede1843499e99cbfb09b1', 'max_model_len': 213312, 'served_model_name': ['qwen4-35b-a3b'], 'reasoning_parser': 'qwen4', 'tensor_parallel_size': 2, 'disable_custom_all_reduce': True, 'kv_cache_memory_bytes': 1600000000, 'kv_cache_dtype': 'fp8', 'enable_prefix_caching': True, 'cpu_offload_gb': 2.0, 'cpu_offload_params': ['visual'], 'limit_mm_per_prompt': {'image': 4, 'vide
+(APIServer pid=1) INFO 12-04 23:21:59 [arg_utils.py:933] HF_HUB_OFFLINE is True, replace model_id [Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE] to model_path [/root/.cache/huggingface/hub/models--Tech2wild--Qwen4-35B-A3B-W4A16-FP8PLE/snapshots/ee8dacf40c7a45f43a4ede1843499e99cbfb09b1]
+(APIServer pid=1) INFO 12-04 23:22:00 [speculative.py:1628] Overriding draft model max model len from 1048576 to 213312
+(APIServer pid=1) INFO 12-04 23:22:00 [vllm.py:1587] Resolved Engram configuration: EngramConfig(cpu_offload=True, disk_offload=True, embedding_across_dp=False, dp_shared_memory=False, use_thp=False, peer_group_size=0, peer_group_transport='nvlink', peer_group_fetch='sync', peer_group_rdma_inflight=8, peer_group_thp_dir=None, peer_group_store=None)
+(APIServer pid=1) WARNING 12-04 23:22:00 [vllm.py:2478] max_num_scheduled_tokens is set to 4096 based on the speculative decoding settings. This may lead to suboptimal performance. Consider increasing max_num_batched_tokens to accommodate the additional draft token slots, or decrease num_speculative_tokens.
+(EngineCore pid=137) INFO 12-04 23:22:04 [core.py:156] Initializing a V1 LLM engine (v0.1.dev26393+gf247de72b) with config: model='/root/.cache/huggingface/hub/models--Tech2wild--Qwen4-35B-A3B-W4A16-FP8PLE/snapshots/ee8dacf40c7a45f43a4ede1843499e99cbfb09b1', speculative_config=SpeculativeConfig(method='mtp', model='/root/.cache/huggingface/hub/models--Tech2wild--Qwen4-35B-A3B-W4A16-FP8PLE/snapshots/ee8dacf40c7a45f43a4ede1843499e99cbfb09b1', num_spec_tokens=1), tokenizer='/root/.cache/huggingface/hub/models--Tech2wild--Qwen4-35B-A3B-W4A16-FP8PLE/snapshots/ee8dacf40c7a45f43a4ede1843499e99cbfb09b1', skip_tokenizer_init=False, tokenizer_mode=qwen4, revision=ee8dacf40c7a45f43a4ede1843499e99cbfb09
+(Worker pid=228) INFO 12-04 23:22:09 [cuda_communicator.py:380] Using ['PYNCCL'] all-reduce backends (in dispatch order) for group 'tp:0' out of potential backends: ['FLASHINFER_PCIE_IPC', 'FLASHINFER', 'NCCL_SYMM_MEM', 'QUICK_REDUCE', 'AITER_CUSTOM', 'CUSTOM', 'SYMM_MEM', 'PYNCCL'].
+(Worker pid=228) INFO 12-04 23:22:09 [cuda_communicator.py:380] Using ['PYNCCL'] all-reduce backends (in dispatch order) for group 'ep:0' out of potential backends: ['FLASHINFER_PCIE_IPC', 'FLASHINFER', 'NCCL_SYMM_MEM', 'QUICK_REDUCE', 'AITER_CUSTOM', 'CUSTOM', 'SYMM_MEM', 'PYNCCL'].
+(Worker_TP0 pid=228) INFO 12-04 23:22:10 [uva.py:68] Total CPU offloaded parameters: 0.42
+(Worker_TP0 pid=228) INFO 12-04 23:22:10 [ngram_embedding.py:492] Initialized PLE embedding language_model.model.layers.1.ple.ple_embedding.ngram_embedding: quantization_config=CompressedTensorsConfig, quantization_method=Qwen4ExpPLEFp8EmbeddingMethod, weight_dtype=torch.float8_e4m3fn, weight_device=cuda:0, pinned=False
+(Worker_TP1 pid=227) INFO 12-04 23:22:10 [uva.py:68] Total CPU offloaded parameters: 0.42
+(Worker_TP1 pid=227) INFO 12-04 23:22:10 [ngram_embedding.py:492] Initialized PLE embedding language_model.model.layers.1.ple.ple_embedding.ngram_embedding: quantization_config=CompressedTensorsConfig, quantization_method=Qwen4ExpPLEFp8EmbeddingMethod, weight_dtype=torch.float8_e4m3fn, weight_device=cuda:1, pinned=False
+(Worker_TP0 pid=228) INFO 12-04 23:22:10 [uva.py:68] Total CPU offloaded parameters: 0.42
+(Worker_TP1 pid=227) INFO 12-04 23:22:10 [uva.py:68] Total CPU offloaded parameters: 0.42
+(Worker_TP0 pid=228) INFO 12-04 23:22:18 [default_loader.py:570] Loading weights took 8.04 seconds
+(Worker_TP0 pid=228) INFO 12-04 23:22:19 [utils.py:418] Backends selected for Qwen4ExpForConditionalGeneration (/root/.cache/huggingface/hub/models--Tech2wild--Qwen4-35B-A3B-W4A16-FP8PLE/snapshots/ee8dacf40c7a45f43a4ede1843499e99cbfb09b1):
+(Worker_TP0 pid=228) INFO 12-04 23:22:19 [utils.py:418]   attention |     1 | PLE_SHORT_CONV_ATTN                 | language_model.model.layers.[1].ple
+(Worker_TP0 pid=228) INFO 12-04 23:22:19 [utils.py:418]   linear    |     1 | Qwen4ExpPLEFp8EmbeddingMethod       | language_model.model.layers.[1].ple.ple_embedding.ngram_embedding
+(Worker_TP0 pid=228) INFO 12-04 23:22:19 [vllm.py:1587] Resolved Engram configuration: EngramConfig(cpu_offload=True, disk_offload=True, embedding_across_dp=False, dp_shared_memory=False, use_thp=False, peer_group_size=0, peer_group_transport='nvlink', peer_group_fetch='sync', peer_group_rdma_inflight=8, peer_group_thp_dir=None, peer_group_store=None)
+(Worker_TP0 pid=228) WARNING 12-04 23:22:19 [vllm.py:2478] max_num_scheduled_tokens is set to 4096 based on the speculative decoding settings. This may lead to suboptimal performance. Consider increasing max_num_batched_tokens to accommodate the additional draft token slots, or decrease num_speculative_tokens.
+(Worker_TP1 pid=227) INFO 12-04 23:22:19 [model_runner.py:462] Model loading took 11.93 GiB memory and 10.045990 seconds
+(Worker_TP1 pid=227) INFO 12-04 23:22:19 [interface.py:1195] Setting attention block size to 2112 tokens to ensure that attention page size is >= mamba page size.
+(Worker_TP0 pid=228) INFO 12-04 23:22:20 [default_loader.py:570] Loading weights took 0.72 seconds
+(Worker_TP0 pid=228) INFO 12-04 23:22:20 [utils.py:418] Backends selected for Qwen4ExpMTP (/root/.cache/huggingface/hub/models--Tech2wild--Qwen4-35B-A3B-W4A16-FP8PLE/snapshots/ee8dacf40c7a45f43a4ede1843499e99cbfb09b1):
+(Worker_TP0 pid=228) INFO 12-04 23:22:20 [model_runner.py:462] Model loading took 11.93 GiB memory and 10.401196 seconds
+(Worker_TP0 pid=228) INFO 12-04 23:22:20 [interface.py:1195] Setting attention block size to 2112 tokens to ensure that attention page size is >= mamba page size.
+(EngineCore pid=137) INFO 12-04 23:24:24 [kv_cache_utils.py:1218] GPU KV cache size: 215,119 tokens, Maximum concurrency for 213,312 tokens per request: 1.01x
+(Worker_TP1 pid=227) INFO 12-04 23:24:45 [model_runner.py:1248] Graph capturing finished in 1 secs, took 0.24 GiB
+(Worker_TP0 pid=228) INFO 12-04 23:24:45 [model_runner.py:1248] Graph capturing finished in 1 secs, took 0.24 GiB
+(EngineCore pid=137) INFO 12-04 23:24:46 [core.py:452] init engine (profile, create kv cache, warmup model) took 145.74 s
+(EngineCore pid=137) INFO 12-04 23:24:48 [vllm.py:1587] Resolved Engram configuration: EngramConfig(cpu_offload=True, disk_offload=True, embedding_across_dp=False, dp_shared_memory=False, use_thp=False, peer_group_size=0, peer_group_transport='nvlink', peer_group_fetch='sync', peer_group_rdma_inflight=8, peer_group_thp_dir=None, peer_group_store=None)
+(EngineCore pid=137) WARNING 12-04 23:24:48 [vllm.py:2478] max_num_scheduled_tokens is set to 4096 based on the speculative decoding settings. This may lead to suboptimal performance. Consider increasing max_num_batched_tokens to accommodate the additional draft token slots, or decrease num_speculative_tokens.
+(APIServer pid=1) INFO 12-04 23:24:48 [entry.py:139] Starting vLLM server on http://0.0.0.0:8001
+first log timestamp: 2026-12-04 23:23:53
+ready timestamp: 
+
+===== processes (RSS) =====
+ 134865 4972564 VLLM::Worker_TP VLLM::Worker_TP0
+ 134864 4889192 VLLM::Worker_TP VLLM::Worker_TP1
+ 134581 1894292 vllm          /usr/bin/python3 /usr/local/bin/vllm serve Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE --host 0.0.0.0 --port 8001 --revision ee8dacf40c7a45f43a4ede1843499e99cbfb09b1 --trust-rem
+ 134749 1620252 VLLM::EngineCor VLLM::EngineCore
+   1963 866232 python3        /usr/local/bin/python3 -m uvicorn open_webui.main:app --host 0.0.0.0 --port 8080 --forwarded-allow-ips * --workers 1 --ws-per-message-deflate true
+ 134498 30852 docker          docker run --rm --name vllm --gpus all --ipc=host --network host -v /opt/vllm/hf_cache:/root/.cache/huggingface/hub:ro -v /opt/vllm/docker_cache:/root/.cache/vllm -e HF_H
+   1341 23064 unattended-upgr /usr/bin/python3 /usr/share/unattended-upgrades/unattended-upgrade-shutdown --wait-for-signal
+ 134748 13028 python3         /usr/bin/python3 -c from multiprocessing.resource_tracker import main;main(45)
+
+===== weights on disk =====
+8.8G	/opt/vllm/hf_cache/models--cyankiwi--Qwen3.6-27B-AWQ-INT4
+24G	/opt/vllm/hf_cache/models--cyankiwi--Qwen3.6-35B-A3B-AWQ-4bit
+19G	/opt/vllm/hf_cache/models--philbert440--Qwen3.8-27B-W4A16-AWQ
+19G	/opt/vllm/hf_cache/models--Qwen--Qwen3-32B-AWQ
+43G	/opt/vllm/hf_cache/models--Tech2wild--Qwen4-35B-A3B-W4A16-FP8PLE

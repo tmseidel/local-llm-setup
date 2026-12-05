@@ -3,9 +3,12 @@
 #  vLLM Start-Skript
 #  Generiert von Ansible — nicht manuell bearbeiten.
 #  Änderungen in group_vars/all.yml vornehmen.
+#  Runtime: {{ vllm_runtime }}{% if vllm_runtime == 'docker' %} ({{ vllm_docker_image }}){% endif %}
+
 # ============================================================
 set -euo pipefail
 
+{% if vllm_runtime == 'venv' %}
 # HuggingFace Cache-Verzeichnis
 export HF_HOME="{{ vllm_hf_cache_dir }}"
 export HUGGINGFACE_HUB_CACHE="{{ vllm_hf_cache_dir }}"
@@ -32,13 +35,47 @@ export VLLM_ATTENTION_BACKEND={{ vllm_attention_backend }}
 # sm_120 mit "FlashInfer requires GPUs with sm75 or higher" und bricht schon
 # beim Memory-Profiling ab. Stattdessen PyTorch-nativer Top-k/Top-p-Sampler.
 export VLLM_USE_FLASHINFER_SAMPLER=0
+{% for k, v in vllm_env.items() %}
+export {{ k }}="{{ v }}"
+{% endfor %}
 
 # vLLM Umgebung aktivieren
 source {{ vllm_venv_dir }}/bin/activate
 
 exec {{ vllm_venv_dir }}/bin/vllm serve "{{ vllm_model }}" \
   --host "{{ vllm_host }}" \
+{% else %}
+# Docker-Runtime: vLLM läuft im Image {{ vllm_docker_image }}.
+# Der Container läuft im Vordergrund (kein -d), damit systemd ihn wie einen
+# normalen Prozess überwacht (Restart=, Log-Datei, Watchdog bleiben gleich).
+# --network host: vLLM lauscht direkt auf Port {{ vllm_port }} des Hosts.
+# HF-Cache read-only + HF_HUB_OFFLINE=1: Gewichte vorher herunterladen
+# (hf download … --revision …), der Container lädt nichts nach.
+docker rm -f "{{ vllm_container_name }}" >/dev/null 2>&1 || true
+
+exec docker run --rm --name "{{ vllm_container_name }}" \
+  --gpus all --ipc=host --network host \
+  -v "{{ vllm_hf_cache_dir }}:/root/.cache/huggingface/hub:ro" \
+  -v "{{ vllm_docker_cache_dir }}:/root/.cache/vllm" \
+  -e HF_HUB_OFFLINE=1 \
+  -e CUDA_VISIBLE_DEVICES=0,1 \
+  -e NCCL_P2P_DISABLE=1 \
+{% if vllm_hf_token != "" %}
+  -e HF_TOKEN="{{ vllm_hf_token }}" \
+{% endif %}
+{% for k, v in vllm_env.items() %}
+  -e {{ k }}="{{ v }}" \
+{% endfor %}
+  "{{ vllm_docker_image }}" "{{ vllm_model }}" \
+  --host "{{ vllm_host }}" \
+{% endif %}
   --port {{ vllm_port }} \
+{% if vllm_model_revision | default("") != "" %}
+  --revision "{{ vllm_model_revision }}" \
+{% endif %}
+{% if vllm_trust_remote_code | default(false) | bool %}
+  --trust-remote-code \
+{% endif %}
 {% if vllm_enable_prefix_caching | default(false) | bool %}
   --enable-prefix-caching \
 {% endif %}
@@ -55,7 +92,9 @@ exec {{ vllm_venv_dir }}/bin/vllm serve "{{ vllm_model }}" \
 {% if vllm_quantization != "none" %}
   --quantization {{ vllm_quantization }} \
 {% endif %}
+{% if vllm_gpu_memory_utilization | string != "" %}
   --gpu-memory-utilization {{ vllm_gpu_memory_utilization }} \
+{% endif %}
   --max-model-len {{ vllm_max_model_len }} \
 {% if vllm_kv_cache_dtype != "auto" and vllm_kv_cache_dtype != "" %}
   --kv-cache-dtype {{ vllm_kv_cache_dtype }} \
@@ -77,10 +116,14 @@ exec {{ vllm_venv_dir }}/bin/vllm serve "{{ vllm_model }}" \
 {% if vllm_pipeline_parallel_size | int > 1 %}
   --pipeline-parallel-size {{ vllm_pipeline_parallel_size }} \
 {% endif %}
-  --served-model-name "{{ vllm_model.split('/')[-1] }}" \
+  --served-model-name "{{ vllm_served_model_name }}" \
 {% if vllm_enforce_eager | bool %}
   --enforce-eager \
 {% endif %}
+{% for arg in vllm_extra_args %}
+  {{ arg }} \
+{% endfor %}
 {% if vllm_api_key != "" %}
   --api-key "{{ vllm_api_key }}" \
 {% endif %}
+

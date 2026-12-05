@@ -1,0 +1,30 @@
+[23:25:04] model=qwen4-35b-a3b
+[23:25:04] perf: warm-up
+[23:25:04] perf: single-stream decode (3 x 1024 tokens)
+[23:25:26] perf: prefill ~8000 tokens (2 cold + 1 cached)
+[23:25:31] perf: prefill ~30000 tokens (2 cold + 1 cached)
+[23:25:41] perf: concurrency 1 x 512 tokens
+[23:25:45] perf: concurrency 2 x 512 tokens
+[23:25:50] perf: concurrency 4 x 512 tokens
+[23:25:55] quality: repeat 1/3
+[23:25:58]   coding: ok=True tokens=362 t=2.4s note=
+[23:26:20]   math: ok=True tokens=3389 t=22.61s note=got='310' want=310
+[23:26:28]   logic: ok=True tokens=1064 t=7.57s note=got='David, 4' want=('David', 4)
+[23:26:29]   tool_call: ok=True tokens=103 t=0.74s note=weather=True currency=True calls=['convert_currency', 'get_weather']
+[23:26:35]   json_extract: ok=True tokens=950 t=6.84s note=ok
+[23:26:40]   needle_28k: ok=True tokens=12 t=4.4s note=want=8093-OSPREY-93 got='8093-OSPREY-93'
+[23:26:40] quality: repeat 2/3
+[23:26:45]   coding: ok=True tokens=831 t=5.5s note=
+[23:27:22]   math: ok=True tokens=5405 t=36.53s note=got='310' want=310
+[23:27:29]   logic: ok=True tokens=954 t=6.75s note=got='David, 4' want=('David', 4)
+[23:27:29]   tool_call: ok=True tokens=100 t=0.71s note=weather=True currency=True calls=['convert_currency', 'get_weather']
+[23:27:35]   json_extract: ok=True tokens=860 t=5.96s note=ok
+[23:27:40]   needle_28k: ok=True tokens=12 t=4.42s note=want=4022-KESTREL-69 got='4022-KESTREL-69'
+[23:27:40] quality: repeat 3/3
+[23:27:45]   coding: ok=True tokens=804 t=5.43s note=
+[23:28:17]   math: ok=True tokens=4734 t=31.83s note=got='310' want=310
+[23:28:24]   logic: ok=True tokens=963 t=6.8s note=got='David, 4' want=('David', 4)
+[23:28:25]   tool_call: ok=True tokens=102 t=0.72s note=weather=True currency=True calls=['convert_currency', 'get_weather']
+[23:28:31]   json_extract: ok=True tokens=917 t=6.33s note=ok
+[23:28:35]   needle_28k: ok=True tokens=11 t=4.37s note=want=3235-ALPHA-41 got='3235-ALPHA-41'
+[23:28:35] written after_bench.json

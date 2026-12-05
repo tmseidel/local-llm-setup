@@ -1,0 +1,43 @@
+[20:33:43] model=Qwen3.8-27B-W4A16-AWQ
+[20:33:43] perf: warm-up
+[20:33:44] perf: single-stream decode (3 x 1024 tokens)
+[20:34:52] perf: prefill ~8000 tokens (2 cold + 1 cached)
+[20:35:07] perf: prefill ~30000 tokens (2 cold + 1 cached)
+[20:35:57] perf: concurrency 1 x 512 tokens
+[20:36:09] perf: concurrency 2 x 512 tokens
+[20:36:21] perf: concurrency 4 x 512 tokens
+[20:36:33] quality: repeat 1/3
+[20:37:00]   coding: ok=True tokens=1183 t=26.6s note=
+[20:39:49]   math: ok=False tokens=None t=168.94s note=got='' want=310
+Traceback (most recent call last):
+  File "/home/tom/qwen4-upgrade/bench.py", line 568, in <module>
+    main()
+  File "/home/tom/qwen4-upgrade/bench.py", line 561, in main
+    result["quality"] = quality_suite(a.base, model, think_on, think_off, a.repeats, log, a.max_tokens)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/tom/qwen4-upgrade/bench.py", line 504, in quality_suite
+    run("logic", [{"role": "user", "content": LOGIC_PROMPT}],
+  File "/home/tom/qwen4-upgrade/bench.py", line 483, in run
+    r = stream_chat(base, p)
+        ^^^^^^^^^^^^^^^^^^^^
+  File "/home/tom/qwen4-upgrade/bench.py", line 61, in stream_chat
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 215, in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 521, in open
+    response = meth(req, response)
+               ^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 630, in http_response
+    response = self.parent.error(
+               ^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 559, in error
+    return self._call_chain(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 492, in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+  File "/usr/lib/python3.12/urllib/request.py", line 639, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 500: Internal Server Error

@@ -7,6 +7,29 @@
 # Aktivierungs-Flag — vLLM ist optional
 vllm_enabled: true
 
+# Runtime: "venv" = vLLM aus dem Python-venv (pip-Release),
+#          "docker" = vLLM aus einem Docker-Image (z.B. wenn ein Modell nur in
+#          einem Vorab-Image unterstützt wird, wie Qwen4 in vllm/vllm-openai:qwen4).
+# In beiden Fällen startet systemd /opt/vllm/start.sh; Port, Log und Watchdog
+# bleiben gleich. Das venv bleibt bei "docker" installiert (Rollback).
+vllm_runtime: "venv"
+vllm_docker_image: "vllm/vllm-openai:latest"   # mit @sha256:… pinnen
+vllm_container_name: "vllm"
+# Persistenter Cache für torch.compile/Triton/FlashInfer-JIT des Containers
+# (sonst kompiliert jeder Start neu).
+vllm_docker_cache_dir: /opt/vllm/docker_cache
+
+# Zusätzliche Umgebungsvariablen (venv: export, docker: -e) und CLI-Argumente.
+vllm_env: {}
+vllm_extra_args: []
+
+# Modell-Revision (Commit-Hash) pinnen; leer = main.
+vllm_model_revision: ""
+# Nötig für Modelle mit eigenem Tokenizer/Processor-Code (z.B. Qwen4).
+vllm_trust_remote_code: false
+# Name, unter dem Clients das Modell ansprechen (OpenAI "model").
+vllm_served_model_name: "{{ vllm_model.split('/')[-1] }}"
+
 # Python-Umgebung
 vllm_install_dir: /opt/vllm
 vllm_venv_dir: /opt/vllm/env

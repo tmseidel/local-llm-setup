@@ -13,11 +13,12 @@ inference_engine: "vllm"
 
 # ZIELHARDWARE: 2× RTX 5060 Ti 16 GB (Blackwell sm_120, 32 GB VRAM gesamt)
 #              Ryzen 9 9950X (16 Cores), 64 GB DDR5
-# AKTIVES MODELL: Qwen3.8-27B — dense 27B VLM, hybride Attention
-#   (48× GatedDeltaNet linear + 16× Full-Attention), 262K nativer Kontext,
-#   eingebauter MTP-Draft-Head (derzeit aus, zugunsten KV-Pool).
-#   Checkpoint: philbert440/Qwen3.8-27B-W4A16-AWQ (~19.5 GB INT4).
-#   Erfordert vLLM >= 0.17.
+# AKTIVES MODELL: Qwen4-35B-A3B — MoE 35B/3B aktiv + 20B N-gram-Embedding + MTP,
+#   hybride Attention (30× GatedDeltaNet + 10× Qwen Sparse Attention),
+#   1M nativer Kontext (hier 213K bedient, VRAM-limitiert), Vision.
+#   Checkpoint: Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE (45.8 GB, INT4-Experten).
+#   Läuft im Docker-Image vllm/vllm-openai:qwen4 (kein pip-Release mit Qwen4).
+#   Vorgänger: Qwen3.8-27B (Rollback-Block unten im vLLM-Abschnitt).
 
 # --- Ollama ---------------------------------------------------
 ollama_version: "latest"
@@ -51,116 +52,127 @@ vllm_enabled: true
 # Port: Kein Konflikt mit Ollama (11434) oder Open WebUI (8080)
 vllm_port: 8001
 
-# Modell für vLLM — Qwen3.8-27B W4A16 (≈19.5 GB INT4, Dense, Multimodal/VLM).
-# Wird über BEIDE RTX 5060 Ti (2×16 GB) verteilt (TP=2).
-# compressed-tensors W4A16 wird von vLLM aus der quantization_config
-# AUTO-ERKANNT — daher vllm_quantization: "none" (kein Flag nötig).
-# Alternativen (alle real, passen in 32 GB):
-#   Qwen/Qwen3.8-27B-FP8                  (~28 GB, offiziell, KV knapper)
-#   cyankiwi/Qwen3.6-35B-A3B-AWQ-4bit    (~20 GB, MoE Vorgänger — quantization: "awq_marlin")
-#   Qwen/Qwen3-14B-AWQ                    (~10 GB, schneller; tensor=1, quantization: "awq_marlin")
-vllm_model: "philbert440/Qwen3.8-27B-W4A16-AWQ"
+# ── Runtime ────────────────────────────────────────────────────
+# Qwen4 (Qwen4MoeForConditionalGeneration) ist seit vllm-project/vllm#71659
+# (2026-12-04) in vLLM main, aber in KEINEM pip-Release (0.34.0 ist älter).
+# Daher läuft vLLM aus dem Vorab-Image vllm/vllm-openai:qwen4, gepinnt per
+# Digest (Tag wandert). systemd/Port/Log/Watchdog bleiben unverändert.
+# Sobald ein Release Qwen4 kann: vllm_runtime: "venv" + pip-Upgrade.
+vllm_runtime: "docker"
+vllm_docker_image: "vllm/vllm-openai:qwen4@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286"   # vLLM f247de72b, torch 2.14+cu132
 
-# Quantisierung: "none" = aus Checkpoint auto-erkennen (hier: compressed-tensors
-# W4A16, g128 → Marlin-Kernel auf sm_120). "awq_marlin" NUR für echte AWQ-
-# Checkpoints (Qwen/Qwen3-*-AWQ) — ein falsches Flag bricht das Laden.
+# ── Modell ─────────────────────────────────────────────────────
+# Qwen4-35B-A3B: MoE 35B / 3B aktiv + 20B N-gram-Embedding (PLE) + 2B MTP,
+# 40 Layer (30 GatedDeltaNet + 10 Qwen Sparse Attention), 256 Experten,
+# Vision-Encoder, 1M nativer Kontext.
+# Offizielle Checkpoints passen NICHT in 2×16 GB (FP8: 39.7 GB GPU-Anteil).
+# Community-Quant: Experten INT4 W4A16 (g32, RTN), N-gram-Tabelle FP8 (byte-
+# identisch zu Qwens FP8-Release), Rest BF16. 45.8 GB auf Platte, davon
+# 20.5 GB N-gram-Tabelle, die von NVMe gelesen wird (--engram-config.disk_offload).
+# → 12.37 GiB Gewichte pro GPU bei TP=2 (gemessen).
+# Gewichte VORHER laden (Container läuft mit HF_HUB_OFFLINE=1):
+#   HF_HUB_DISABLE_XET=1 HF_HOME=/opt/vllm/hf_cache hf download \
+#     Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE --revision <vllm_model_revision>
+vllm_model: "Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE"
+vllm_model_revision: "ee8dacf40c7a45f43a4ede1843499e99cbfb09b1"
+vllm_served_model_name: "qwen4-35b-a3b"
+# Qwen4 bringt eigenen Tokenizer/Processor-Code mit (tiktoken-basiert).
+vllm_trust_remote_code: true
+
+# compressed-tensors W4A16 wird aus dem Checkpoint erkannt → kein Flag.
 vllm_quantization: "none"   # none | awq_marlin | gptq_marlin | fp8
 
-# Attention-Backend für Blackwell + Qwen3.8 (GatedDeltaNet hybrid):
-# TRITON_ATTN funktioniert out-of-the-box und ist kompatibel mit der
-# hybriden Attention-Architektur. FLASH_ATTN ist auf sm_120 defekt;
-# FLASHINFER braucht eine JIT-Toolchain (gcc, python3-dev, nvcc, ninja).
+# Nur für vllm_runtime: venv relevant (Image wählt Backends selbst; auf sm_120
+# nimmt es FlashInfer/Triton-Kernels, die das venv-0.22 nicht hatte).
 vllm_attention_backend: "TRITON_ATTN"
 
-# CUDA-Graphs: false = aktiviert (deutlich schneller, vermeidet Triton-JIT
-# während der Inferenz). MoE + TP über PCIe (kein P2P) verursacht mit CUDA
-# Graphs Deadlocks → enforce_eager=true für Stabilität.
-vllm_enforce_eager: true
+# CUDA-Graphs AN. Die Deadlock-Warnung von früher (MoE + TP über PCIe) betraf
+# vLLM <= 0.2x im venv; Qwen4 ohne Graphs ist deutlich langsamer. Achtung:
+# Unter Qwen3.8 (Graphs an, 0.22) traten sporadisch Xid 13 auf GPU 1 auf —
+# beobachten (journalctl -k | grep Xid).
+vllm_enforce_eager: false
 
-# Tool-/Function-Calling (OpenAI-kompatibel).
+# Tool-/Reasoning-Parser: Qwen4 hat ein neues Chat-Format → "qwen4".
+#   qwen4        → Qwen4 (alle)
+#   qwen3_coder  → Qwen3.5/3.6/3.8
+#   hermes       → Qwen3 (älter), Qwen2.5, QwQ
 vllm_enable_tool_calling: true
-# Parser MUSS zum Tool-Format des Modells passen:
-#   qwen3_coder  → Qwen3.5/3.6/3.8 (alle Varianten, inkl. Qwen3.8-27B) — offiziell
-#   hermes       → Qwen3 dense/MoE (älter), Qwen2.5, QwQ
-#   qwen3_coder ist auch für Nicht-Coder-Modelle korrekt (Qwen3.5+ änderte das Format)
-vllm_tool_call_parser: "qwen3_coder"
+vllm_tool_call_parser: "qwen4"
+vllm_reasoning_parser: "qwen4"
 
-# Reasoning-Parser für Qwen3 (<think>…</think> → reasoning_content). Leer = aus.
-vllm_reasoning_parser: "qwen3"
-
-# Kontext und Parallelität — volle GPU verfügbar (kein Co-Tenant)
-# MAXIMIERT: 262144 = die volle NATIVE Kontextlänge von Qwen3.8-27B (kein YaRN
-# nötig, keine Qualitätseinbuße durch RoPE-Scaling). KV-Bedarf: hybride
-# Attention (nur 16 Full-Attention-Layer + GQA) → fp8 ≈ 8 KiB/Token/GPU (TP=2)
-# → 262K ≈ 2.1 GiB KV total. Passt locker neben 19.5 GB Gewichten.
-# > 262K (bis 1M) geht via YaRN-Override, verschlechtert aber kurze Kontexte —
-# siehe Kommentar bei vllm_rope_scaling.
-vllm_max_model_len: 262144
-vllm_gpu_memory_utilization: "0.95"   # 0.95 sicher (kein Co-Tenant, Ollama aus)
-vllm_max_num_seqs: 4              # 262K @ fp8 ≈ 2.1 GiB KV/Seq → ~4 volle Seqs
-                                  # gleichzeitig; im Schnitt kürzere Kontexte →
-                                  # Scheduler packt weit mehr rein (KV-Pool total
-                                  # ~9-10 GiB ≈ 1.2M Tokens). Wer viele kurze
-                                  # Requests fährt, kann auf 8-16 hoch.
-
-# Max Tokens pro Batch (Chunked-Prefill-Größe).
-# MUSS >= Mamba block_size sein (Qwen3.6/3.8 hybrid, GatedDeltaNet: 2096).
-# Default 2048 crasht mit:
-#   "AssertionError: block_size (2096) must be <= max_num_batched_tokens (2048)"
-# 4096 = sicherer Wert, gute Balance zwischen Prefill-Throughput und Aktivierungs-VRAM.
+# ── Speicher / Kontext (gemessen 2026-12-04) ───────────────────
+# Pro GPU (16 GiB, nutzbar 15.48): 12.37 GiB Gewichte (inkl. MTP), davon
+# 0.42 GiB Vision-Tower per UVA in den Host-RAM ausgelagert (s. extra_args)
+# → ~11.9 GiB; 1.12 GiB Peak-Aktivierung; 0.24 GiB CUDA-Graphs.
+# Der Standard-"extensible KV cache" sizt nach dem Warmup zu konservativ
+# (rechnet torch-Reservierungswachstum ein) → 0 KV-Blöcke. Daher KV-Cache
+# explizit: 1.6 GB/GPU (vLLM schlug max. 1.65 GiB vor) und
+# gpu_memory_utilization NICHT setzen ("" = Flag weglassen).
+# KV fp8: ~7 KiB/Token/GPU (10 QSA-Layer, 2 KV-Heads) → 215,119 Tokens Pool.
+# 213,312 = größter Wert, den vLLM für EINE volle Sequenz zulässt.
+# (262,144 wie bei Qwen3.8 passt NICHT; 1M nativ erst recht nicht.)
+vllm_max_model_len: 213312
+vllm_gpu_memory_utilization: ""
+vllm_kv_cache_dtype: "fp8"
+vllm_max_num_seqs: 4
+# Muss >= Attention-Blockgröße sein (Qwen4 hybrid: 2112). 8192 kostet ~0.5 GiB
+# mehr Aktivierung → dann bleibt kein KV übrig.
 vllm_max_num_batched_tokens: 4096
 
-# Speculative Decoding (MTP): DEAKTIVIERT zugunsten max. Kontext/KV-Pool.
-# Qwen3.8-27B hat einen eingebauten MTP-Draft-Head (~2-3× schnelleres Decode,
-# K=2 mit ~92% Acceptance validiert). Der MTP-Head kostet aber ~0.85 GiB VRAM
-# (BF16) — bei maximiertem Kontext ist der KV-Pool wertvoller. Zum Aktivieren:
-#   vllm_speculative_config: '{"method":"mtp","num_speculative_tokens":2}'
-vllm_speculative_config: ""
+# Speculative Decoding mit dem eingebauten MTP-Modul. 1 Draft-Token
+# (auf 2×3090 war 1 schneller als die von Qwen empfohlenen 3).
+vllm_speculative_config: '{"method":"mtp","num_speculative_tokens":1,"index_share_for_mtp_iteration":true}'
 
-# Prefix Caching — KV-Cache für wiederkehrende Prompt-Präfixe (System-Prompts,
-# Tool-Definitionen) wiederverwenden. Kostenlos 50-80% TTFT-Verbesserung bei
-# Agent-Workloads mit wiederholten Präfixen.
 vllm_enable_prefix_caching: true
 
-# Prometheus-Metriken sind in modernen vLLM-Versionen standardmäßig aktiv.
-# Abrufbar unter: curl http://localhost:8001/metrics
-# Zum Deaktivieren: --disable-metrics in vllm_start.sh.j2 ergänzen.
-
-# --- Max. Kontext: VRAM-Hebel ------------------------------------
-# 1) fp8-KV-Cache halbiert den KV-VRAM. Bei Qwen3.8-27B (nur 16 Full-Attention-
-#    Layer, GQA 4 KV-Heads) ist KV ohnehin billig: fp8 ≈ 8 KiB/Token/GPU (TP=2)
-#    → 262K-Kontext ≈ 2.1 GiB/Sequenz total. bf16 wäre doppelt so viel.
-vllm_kv_cache_dtype: "fp8"          # "auto" = bf16 (doppelter KV-Bedarf)
-
-# 2) 262144 ist die NATIVE Kontextlänge von Qwen3.8-27B — kein RoPE-Scaling!
-#    (Qwen3-32B brauchte YaRN weil nur 32K nativ.) Leer lassen.
-#    Falls jemals > 262K (bis 1M) gebraucht: YaRN via Nested-Override —
-#    in vllm_start.sh.j2 das --hf-overrides durch ersetzen:
-#      '{"text_config":{"rope_parameters":{"mrope_interleaved":true,"mrope_section":[11,11,10],"rope_type":"yarn","rope_theta":10000000,"partial_rotary_factor":0.25,"factor":4.0,"original_max_position_embeddings":262144}}}'
-#    Achtung: statisches YaRN verschlechtert kurze Kontexte leicht.
+# Kein RoPE-Scaling, kein pauschales CPU-Offload (selektives Offload s.u.).
 vllm_rope_scaling: ""
-
-# 3) FALLBACK, falls VRAM trotz fp8 noch knapp: Gewichte in die 64 GB RAM
-#    auslagern (GiB/GPU). Macht VRAM für KV frei, ABER Gewichte streamen pro
-#    Forward-Pass über PCIe → deutlich langsamer. Erst erhöhen, wenn nötig. 0 = aus.
 vllm_cpu_offload_gb: 0
 
-# Parallelismus über die 2 GPUs:
-# TP=2 vs PP=2 Trade-off (beide ~20 tok/s Basis auf diesem Hardware):
-#   PP=2: Pipeline-Bubble → bei 1-4 Requests eine GPU ~50% idle.
-#         Skaliert gut bei hoher Concurrency (8+).
-#   TP=2: All-Reduce pro Layer über PCIe, aber beide GPUs immer busy.
-#         Besser bei niedriger Concurrency (typischer Agent-Workload).
-# Qwen3.8-27B ist DENSE (64 Layer) → sauberer Layer-Split für beides;
-# TP=2 bleibt die Empfehlung für Agent-Workloads (1-4 parallele Requests).
-# Falls bei 8+ parallelen Requests PP=2 besser misst, zurückwechseln.
 vllm_tensor_parallel_size: 2
 vllm_pipeline_parallel_size: 1
+
+# Qwen4-spezifische Flags (Image vllm/vllm-openai:qwen4):
+#  - disable-custom-all-reduce: kein P2P auf GeForce → explizit aus
+#  - engram-config.disk_offload: 20.5 GB N-gram-Tabelle bleibt auf NVMe,
+#    nur benötigte Zeilen werden gelesen (RAM-schonend)
+#  - limit-mm-per-prompt: max. 4 Bilder, kein Video (Encoder-Budget)
+#  - disable-flashinfer-autotune: schnellerer Start, weniger Warmup-Speicher
+#  - cpu-offload-params visual: Vision-Tower (0.42 GiB/GPU) per UVA im
+#    Host-RAM; Text-Requests unberührt, Bild-Requests etwas langsamer
+#  - kv-cache-memory-bytes: s.o.
+vllm_extra_args:
+  - "--disable-custom-all-reduce"
+  - "--engram-config.disk_offload true"
+  - "--limit-mm-per-prompt '{\"image\":4,\"video\":0}'"
+  - "--disable-flashinfer-autotune"
+  - "--cpu-offload-gb 2"
+  - "--cpu-offload-params visual"
+  - "--kv-cache-memory-bytes 1600000000"
+vllm_env:
+  NCCL_CUMEM_ENABLE: "0"
+  PYTORCH_CUDA_ALLOC_CONF: "expandable_segments:True"
 
 # HuggingFace Token (optional, NUR für gated models).
 # Für öffentliche Qwen-Modelle NICHT nötig → leer lassen.
 # Für gated models: per Ansible-Vault oder -e übergeben, NIEMALS hier committen!
 vllm_hf_token: ""
+
+# ── ROLLBACK auf Qwen3.8-27B (venv, vLLM 0.22.0) ───────────────
+# Gewichte und venv sind noch vorhanden. Obige Werte ersetzen durch:
+#   vllm_runtime: "venv"
+#   vllm_model: "philbert440/Qwen3.8-27B-W4A16-AWQ"
+#   vllm_model_revision: ""
+#   vllm_served_model_name: "Qwen3.8-27B-W4A16-AWQ"
+#   vllm_trust_remote_code: false
+#   vllm_tool_call_parser: "qwen3_coder"
+#   vllm_reasoning_parser: "qwen3"
+#   vllm_max_model_len: 262144
+#   vllm_gpu_memory_utilization: "0.97"
+#   vllm_max_num_batched_tokens: 8192
+#   vllm_speculative_config: ""
+#   vllm_extra_args: []
+#   vllm_env: {}
 
 # --- Resilience / Watchdogs -----------------------------------
 # vLLM- und VPN-Verbindung automatisch überwachen und bei Ausfall neu starten.
